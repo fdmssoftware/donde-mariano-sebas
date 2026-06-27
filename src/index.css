@@ -1,0 +1,111 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  *, *::before, *::after {
+    box-sizing: border-box;
+  }
+  html {
+    scroll-behavior: smooth;
+    /* Safe area para notch en móviles (PWA) */
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+  body {
+    margin: 0;
+    font-family: 'Inter', system-ui, sans-serif;
+    background-color: #F5F5F5;
+    color: #1A1A1A;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    /* Previene doble-tap zoom en iOS PWA */
+    touch-action: manipulation;
+    /* Deshabilita selección de texto en UI elements */
+    -webkit-tap-highlight-color: transparent;
+  }
+  #root {
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+  /* Scrollbar delgado en desktop */
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #D1D5DB; border-radius: 99px; }
+  ::-webkit-scrollbar-thumb:hover { background: #9CA3AF; }
+}
+
+@layer components {
+  .btn-primary {
+    @apply bg-dm-yellow hover:bg-dm-yellow-dark text-dm-black font-semibold
+           px-4 py-2 rounded-lg transition-colors duration-150 cursor-pointer
+           disabled:opacity-50 disabled:cursor-not-allowed active:scale-95;
+  }
+  .btn-secondary {
+    @apply bg-transparent border border-dm-yellow text-dm-yellow hover:bg-dm-yellow hover:text-dm-black
+           font-semibold px-4 py-2 rounded-lg transition-colors duration-150 cursor-pointer active:scale-95;
+  }
+  .btn-ghost {
+    @apply bg-transparent hover:bg-dm-black-soft text-gray-300 hover:text-white
+           px-4 py-2 rounded-lg transition-colors duration-150 cursor-pointer;
+  }
+  .card {
+    @apply bg-white rounded-xl shadow-sm border border-gray-100 p-4;
+  }
+  .input-base {
+    @apply w-full border border-gray-300 rounded-lg px-3 py-2 text-sm
+           focus:outline-none focus:ring-2 focus:ring-dm-yellow focus:border-transparent
+           transition-shadow duration-150;
+  }
+  /* Padding inferior para móvil con safe-area */
+  .pb-safe {
+    padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
+  }
+}
+
+@layer utilities {
+  /* Animación de entrada suave para páginas */
+  .page-enter {
+    animation: fadeSlideIn 0.18s ease-out both;
+  }
+  @keyframes fadeSlideIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+}
+
+/* ── Estilos de impresión ────────────────────────────────────────────────── */
+@media print {
+  body * { visibility: hidden; }
+
+  #comprobante-impresion,
+  #comprobante-impresion * { visibility: visible; }
+  #comprobante-impresion {
+    display: block !important;
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%;
+    background: white;
+    padding: 24px;
+    font-family: Arial, sans-serif;
+    color: #1A1A1A;
+  }
+
+  #listado-impresion,
+  #listado-impresion * { visibility: visible; }
+  #listado-impresion {
+    display: block !important;
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%;
+    background: white;
+    padding: 16px;
+    font-size: 11px;
+  }
+  #listado-impresion table { width: 100%; border-collapse: collapse; }
+  #listado-impresion th { background: #1A1A1A; color: white; padding: 5px 6px; text-align: left; font-size: 10px; }
+  #listado-impresion td { padding: 4px 6px; border-bottom: 1px solid #eee; }
+  #listado-impresion tr:nth-child(even) td { background: #f9f9f9; }
+}
