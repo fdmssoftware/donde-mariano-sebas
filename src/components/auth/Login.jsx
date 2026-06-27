@@ -40,10 +40,11 @@ export default function Login() {
     try {
       await login(email.trim(), password)
       showToast('Bienvenido al taller', 'success')
-      // La navegación la maneja el useEffect de arriba cuando user se actualiza
+      // La navegación la maneja el useEffect cuando user se actualiza en el contexto
     } catch (err) {
       const msg = MENSAJES_ERROR[err.code] ?? 'Error al iniciar sesión. Intenta de nuevo.'
       setError(msg)
+    } finally {
       setCargando(false)
     }
   }
