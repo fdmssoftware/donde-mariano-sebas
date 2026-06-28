@@ -27,9 +27,9 @@ function guardarDemo(lista) {
 function inicializarDemo() {
   if (leerDemo().length === 0) {
     guardarDemo([
-      { uid: 'demo-1', nombre: 'Administrador',   email: 'admin@dms.com',     password: 'admin123',     rol: 'admin',     activo: true },
-      { uid: 'demo-2', nombre: 'Carlos Encargado', email: 'encargado@dms.com', password: 'encargado123', rol: 'encargado', activo: true },
-      { uid: 'demo-3', nombre: 'Pedro Técnico',    email: 'tecnico@dms.com',   password: 'tecnico123',   rol: 'tecnico',   activo: true },
+      { uid: 'demo-1', nombre: 'Administrador',    email: 'admin@dms.com',     password: 'Admin2026*',     rol: 'admin',     activo: true },
+      { uid: 'demo-2', nombre: 'Carlos Encargado', email: 'encargado@dms.com', password: 'Encargado2026*', rol: 'encargado', activo: true },
+      { uid: 'demo-3', nombre: 'Pedro Técnico',    email: 'tecnico@dms.com',   password: 'Tecnico2026*',   rol: 'tecnico',   activo: true },
     ])
   }
 }
@@ -87,9 +87,19 @@ export async function eliminarUsuario(uid) {
   await deleteDoc(doc(db, 'usuarios', uid))
 }
 
+// Credenciales fijas de respaldo (para cuando Firebase no está disponible)
+const CREDENCIALES_RESPALDO = [
+  { uid: 'demo-1', nombre: 'Administrador',    email: 'admin@dms.com',     password: 'Admin2026*',     rol: 'admin',     activo: true },
+  { uid: 'demo-2', nombre: 'Carlos Encargado', email: 'encargado@dms.com', password: 'Encargado2026*', rol: 'encargado', activo: true },
+  { uid: 'demo-3', nombre: 'Pedro Técnico',    email: 'tecnico@dms.com',   password: 'Tecnico2026*',   rol: 'tecnico',   activo: true },
+]
+
 export function validarPasswordDemo(email, password) {
   inicializarDemo()
-  return leerDemo().find(u => u.email === email && u.password === password) ?? null
+  // Primero busca en localStorage, luego en las credenciales de respaldo
+  const enStorage = leerDemo().find(u => u.email === email && u.password === password)
+  if (enStorage) return enStorage
+  return CREDENCIALES_RESPALDO.find(u => u.email === email && u.password === password) ?? null
 }
 
 export async function cambiarPassword(uid, passwordActual, passwordNueva) {

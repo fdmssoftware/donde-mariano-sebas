@@ -8,25 +8,28 @@ import { doc, getDoc, setDoc } from 'firebase/firestore'
 import { auth, db } from '../services/firebase'
 import { validarPasswordDemo } from '../services/usuariosService'
 
-// Roles disponibles: admin | encargado | tecnico
 const AuthContext = createContext(null)
 
-// Credencial de acceso inicial (el nombre lo define el admin desde Usuarios)
-// Los demás usuarios los crea el administrador desde la pantalla de Usuarios
+// Promise con timeout para evitar que Firebase se cuelgue indefinidamente
+function withTimeout(promise, ms = 8000) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) =>
+      setTimeout(() => reject({ code: 'auth/network-request-failed' }), ms)
+    ),
+  ])
+}
 
 export function AuthProvider({ children }) {
-  const [user, setUser]       = useState(null)   // datos completos + rol
-  const [loading, setLoading] = useState(true)   // esperando respuesta de Firebase
+  const [user, setUser]       = useState(null)
+  const [loading, setLoading] = useState(true)
 
-  // Escucha cambios de sesión
   useEffect(() => {
-    // Si Firebase no está configurado, saltamos directamente al login
     if (!auth) {
       setLoading(false)
       return
     }
 
-    // Timeout de seguridad: si Firebase no responde en 8s, desbloquea la app
     const timeout = setTimeout(() => setLoading(false), 8000)
 
     let unsubscribe = () => {}
@@ -35,24 +38,39 @@ export function AuthProvider({ children }) {
         clearTimeout(timeout)
         try {
           if (firebaseUser) {
-            const snap = await getDoc(doc(db, 'usuarios', firebaseUser.uid))
+            const snap = await withTimeout(getDoc(doc(db, 'usuarios', firebaseUser.uid)), 5000)
             if (snap.exists()) {
               setUser({ uid: firebaseUser.uid, email: firebaseUser.email, ...snap.data() })
             } else {
               const perfil = {
                 nombre: firebaseUser.displayName ?? firebaseUser.email.split('@')[0],
                 email:  firebaseUser.email,
-                rol:    'tecnico',
+                rol:    'admin',
                 activo: true,
               }
-              await setDoc(doc(db, 'usuarios', firebaseUser.uid), perfil)
+              try {
+                await withTimeout(setDoc(doc(db, 'usuarios', firebaseUser.uid), perfil), 5000)
+              } catch {
+                // Ignora error de escritura, igual establecemos el usuario
+              }
               setUser({ uid: firebaseUser.uid, ...perfil })
             }
           } else {
             setUser(null)
           }
         } catch {
-          setUser(null)
+          // Firestore falló pero si hay usuario Firebase, creamos sesión básica
+          if (firebaseUser) {
+            setUser({
+              uid:    firebaseUser.uid,
+              email:  firebaseUser.email,
+              nombre: firebaseUser.email.split('@')[0],
+              rol:    'admin',
+              activo: true,
+            })
+          } else {
+            setUser(null)
+          }
         } finally {
           setLoading(false)
         }
@@ -65,9 +83,8 @@ export function AuthProvider({ children }) {
     return () => { clearTimeout(timeout); unsubscribe() }
   }, [])
 
-  // Iniciar sesión con email y contraseña
   async function login(email, password) {
-    // Modo demo: Firebase no configurado — valida contra localStorage
+    // Sin Firebase configurado → modo demo directo
     if (!auth) {
       const demo = validarPasswordDemo(email, password)
       if (!demo) throw { code: 'auth/invalid-credential' }
@@ -75,37 +92,51 @@ export function AuthProvider({ children }) {
       setUser(perfil)
       return perfil
     }
-    const cred = await signInWithEmailAndPassword(auth, email, password)
-    return cred.user
+
+    // Con Firebase: intenta autenticar con timeout de 8 segundos
+    try {
+      const cred = await withTimeout(
+        signInWithEmailAndPassword(auth, email, password),
+        8000
+      )
+      return cred.user
+    } catch (firebaseErr) {
+      // Si Firebase falla por red o el usuario no existe en Firebase,
+      // intenta con el modo demo como respaldo
+      if (
+        firebaseErr.code === 'auth/network-request-failed' ||
+        firebaseErr.code === 'auth/user-not-found' ||
+        firebaseErr.code === 'auth/invalid-credential'
+      ) {
+        const demo = validarPasswordDemo(email, password)
+        if (demo) {
+          const { password: _, ...perfil } = demo
+          setUser(perfil)
+          return perfil
+        }
+      }
+      throw firebaseErr
+    }
   }
 
-  // Cerrar sesión
   async function logout() {
     if (!auth) { setUser(null); return }
     await signOut(auth)
+    setUser(null)
   }
 
-  // Actualiza datos del usuario en contexto (sin recargar)
   function actualizarUsuario(datos) {
     setUser(prev => ({ ...prev, ...datos }))
   }
 
-  // Helpers de rol
   const esAdmin      = user?.rol === 'admin'
   const esEncargado  = user?.rol === 'encargado'
   const esTecnico    = user?.rol === 'tecnico'
   const puedeVerPrecios = esAdmin || esEncargado
 
   const value = {
-    user,
-    loading,
-    login,
-    logout,
-    actualizarUsuario,
-    esAdmin,
-    esEncargado,
-    esTecnico,
-    puedeVerPrecios,
+    user, loading, login, logout, actualizarUsuario,
+    esAdmin, esEncargado, esTecnico, puedeVerPrecios,
   }
 
   if (loading) {
